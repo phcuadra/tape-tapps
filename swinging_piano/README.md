@@ -1,48 +1,98 @@
-# Swinging Piano — Aphex Twin Barbican Hall *Remote Orchestra* (2012) & *aisatsana [102]* Instrument for *tape!*
+# Swinging Piano — User Guide & Instructions
 
-A standalone *tape!* application (`AppTypeStandalone`) inspired by Richard D. James's October 2012 Barbican Hall *Remote Orchestra* suspended swinging grand piano installation and the intimate room-captured felt piano aesthetic of *aisatsana [102]*. Capture live audio from Line/Mic, load any recorded take from SD tape, or conjure a seamless 48 kHz felt-piano loop on the spot via **`Seed Felt Piano`** — then suspend the soundboard from a towering fly-tower cable over a stationary stereo hall microphone pair.
+A standalone *tape!* instrument (`AppTypeStandalone`) inspired by Aphex Twin's Barbican Hall ***Remote Orchestra* (2012)** suspended swinging grand piano installation and the intimate felt-piano aesthetic of ***aisatsana [102]***. Suspend any recorded loop, cassette take, or built-in felt-piano progression from an overhead concert-hall fly-tower cable swinging over a stationary stereo microphone pair — producing physical **343 m/s Doppler pitch bending**, stereo ITD panning, proximity swell, and counter-Doppler concert hall reflections.
 
-## Architecture & Acoustic Physics (`pendulum_dsp.c` / `inc/pendulum_dsp.h`)
+---
 
-- **Nonlinear 2D Gravitational Pendulum (`Velocity-Verlet` ODE)**:
-  - Integrates $\ddot{\theta}_x = -\frac{g}{L}\sin\theta_x - \gamma\dot{\theta}_x + u_{\text{drive}}$ alongside a quadrature-coupled front-to-back depth pendulum $\theta_y$ across 4 selectable hall rigs (`Barbican 10m`, `Elliptical 2D`, `Chapel 5m`, `Close 2.4m`).
-  - **Sustained Swing vs. Natural Free-Pendulum Coast (`BTN3`)**: When `SWINGING` is active, a phase-coherent energy-regulating escapement maintains exact peak excursion `ARC` (`0°` to `±55°`) without distorting the conservative nonlinear velocity profile. Disengaging drive (`COASTING`) lets the heavy suspended piano coast down organically under real air/pivot damping, while **`Push Piano (Impulse)`** injects fresh angular momentum for decaying pendulum sweeps.
-- **Stationary Stereo Hall Mics & 4-Point Hermite Fractional Delay Propagation**:
-  - Computes exact 3D Euclidean distances $r_L(t), r_R(t)$ from `(x_p, y_p, z_p)` to a spaced ORTF/A-B stereo microphone pair beneath the arc, smoothed via a cascaded 2-pole filter for 100% zipper-free `C1` delay modulation.
-  - Reads dual `8192`-sample circular propagation lines via **4-point, 3rd-order Hermite cubic interpolation**, naturally producing authentic physical **Doppler pitch bending** (swooping sharp on approach toward center mics, gliding wistfully flat on recession toward the turning points), true **Interaural Time Difference (ITD)**, **inverse-distance proximity swell** + outward cardioid directivity, and dynamic off-axis **soundboard/air-absorption low-pass filtering**.
-- **Opposite-Wall Early Reflections + Barbican Concert Hall FDN (`HALL`)**:
-  - Models two lateral side-wall image-source reflections (`r_wall_L`, `r_wall_R`) whose delays counter-modulate in pitch as the piano approaches one wall while receding from the other, feeding dual Schroeder input diffusers and a modulated 4×4 **Householder Feedback Delay Network (FDN)** with warm felt-hall HF damping, an 18 Hz DC blocker, and an odd-symmetric `C1` Padé rational `tanh` soft limiter (`±0.98` ceiling).
-- **Built-In `"Seed Felt Piano"` Generator**:
-  - Synthesizes an intimate `9.60 s` stereo 48 kHz felt-piano progression (*Cmaj9 → Am11 → Fmaj9(#11) → G6sus4*) with stiff-string inharmonicity, detuned unison bichords, soft wool-hammer transients, and modulo-wrapped sustain resonance so the loop repeats with zero seam.
-- **Compact SRAM Footprint + Record-Only Input/WET Gating**:
-  - Keeps `swing_model_t` compact (~2.1 KB in internal SRAM) while allocating the `96.0 KB` `swing_space_t` acoustic workspace and up to `24 s` stereo loop RAM via `os_malloc()`.
-  - Enforces strict record-only input monitoring and `WET` FX gating (`swing_sync_monitor`), plus `mic_trim` (`ParamValDBType`, `0.40x` default) and automatic hot-mic taming (`swing_tame_hot_mic_input`).
+## Quick Start
 
-## Controls
+1. **Launch** **Swinging Piano** from the *tape!* apps switcher (hold **`BTN1`** on **`tape`** in the main menu).
+2. **Load or generate a loop** (3 ways):
+   - **Instant Built-In Piano**: Hold **`BTN3`** (`menu`) → **`Seed Felt Piano`** to synthesize a seamless `9.60 s` stereo *aisatsana*-inspired felt-piano progression (*Cmaj9 → Am11 → Fmaj9(#11) → G6sus4*) and start swinging immediately.
+   - **Live Recording**: Press **`BTN2`** (`rec`) to record from Mic or Line, then press **`BTN2`** again (`done`) to close the loop.
+   - **Cassette Take**: Hold **`BTN3`** (`menu`) → **`Load Tape Take`** to suspend any existing recording from your *tape!* cassette.
+3. **Swing vs. Free-Pendulum Coast**:
+   - Press **`BTN3`** (`swing` / `coast`) to toggle between **`SWINGING`** (driven continuously to your target `ARC`) and **`COASTING`** (cuts the drive so the heavy piano naturally loses momentum and glides to a gentle stop).
+   - While `COASTING`, use **`BTN3` Hold → `Push Piano (Impulse)`** to give the piano a physical shove and listen to the Doppler pitch wobble decay organically!
+4. **Shape the physics**:
+   - Use **`BTN4`** / **`BTN5`** (`<` / `>`) + **Encoder** to adjust **`ROPE`**, **`ARC`**, **`DOPPLER`**, and **`HALL`**.
+5. **Bounce to cassette**:
+   - Hold **`BTN2`** (`bounce`) to stream the stereo hall recording onto free space on your *tape!* cassette.
+
+---
+
+## Reading the Screen
+
+- **Top Status Bar**:
+  - **Title & State Pill**: `SWINGING PIANO` + `STOPPED`, `SWINGING`, `COASTING`, `CAPTURE`, `LOADING`, or `SEEDING`.
+  - **Cable Length & Bounce Timer**: Displays live cable length (e.g., `7.5m`) plus `R00:42` while bouncing.
+  - **Top-Right Physics Telemetry**: Live Doppler pitch shift in cents (`+18c` approaching / `-18c` receding) and instantaneous pendulum angle (`-30° .. +30°`).
+- **Left Rig View**:
+  - Live animated side view of the overhead fly-tower truss, active rig tag (`BARB`, `2D`, `CHPL`, `CLOS`), swinging grand piano silhouette, dotted swing arc, and the stationary `L` / `R` stereo floor microphones.
+- **Right Waveform & Pan Stage**:
+  - Shows the active loop waveform + playhead, with a live **`L` — `R`** stereo proximity/panning bar along the bottom footer.
+- **Bottom 4 Cards**: Live encoder parameters (`ROPE`, `ARC`, `DOPPLER`, `HALL`).
+
+---
+
+## Live Performance Parameters (`BTN4` / `BTN5` + Encoder)
+
+| Parameter | Range | Default | What It Does |
+| :--- | :---: | :---: | :--- |
+| **`ROPE`** | `0% – 100%` (`2.2m – 14.0m`) | `45%` (`7.5m`) | **Suspension cable length & swing period.** Short cables (`2.2m`) swing briskly (~3.0 s full period); towering fly-tower cables (`14.0m`) sweep majestically (~7.5 s period) with deeper velocity peaks at the bottom of the arc. |
+| **`ARC`** | `0% – 100%` (`0° – 55°`) | `55%` (`30°`) | **Peak swing angle.** At `0°`, the piano hangs stationary above center mics; up to `±55°` swings dramatically across the hall for wide stereo sweeps and expressive Doppler glides. |
+| **`DOPPLER`** | `0% – 100%` | `50%` | **Acoustic propagation & pitch-bend depth.** `0%` gives pure spatial panning and proximity swell with zero pitch bend; **`50%`** matches exact physical `343 m/s` speed-of-sound acoustics; `100%` exaggerates the pitch swoop for surreal close-mic motion. |
+| **`HALL`** | `0% – 100%` | `42%` | **Concert hall acoustics.** Blends in opposite-wall counter-Doppler early reflections (bending opposite to the direct path as the piano swings toward one wall and away from the other) and a 4×4 Householder concert hall FDN reverb. |
+
+---
+
+## Button Controls & Volume Overlay
 
 | Control | Action |
-|---|---|
-| **BTN1 Press** | Play / Stop loop (`play` / `stop`) |
-| **BTN1 Hold** | Volume overlay (`out` @ `15%` default, `fx send`, `in`, `mic trim`) |
-| **BTN2 Press** | Capture live input into PSRAM loop (monitored **only** during `ST_REC`) / Close loop & start swinging |
-| **BTN2 Hold** | Bounce live swinging output to free SD tape space via DMA windows (Start / Stop & commit) |
-| **BTN3 Press** | Toggle Sustained Pendulum Drive (`swing` / `SWINGING`) ↔ Free-Pendulum Coast (`coast` / `COASTING`) |
-| **BTN3 Hold** | Open `"SWINGING PIANO"` menu (`Load Tape Take`, `Seed Felt Piano`, `Push Piano (Impulse)`, `Center & Still`, `Rig`, `Direction`, `Speed 1.00x / 0.50x / 2.00x`, `Input Line/Mic`, `Mic Trim`, `Clear Loop`) |
-| **BTN4 / BTN5 Press** | Previous / Next encoder parameter (`ROPE`, `ARC`, `DOPPLER`, `HALL`) |
-| **BTN4 / BTN5 Hold** | System main menu (standalone TAPP) |
+| :--- | :--- |
+| **`BTN1` Press** | Play / Stop loop |
+| **`BTN1` Hold** | Open **Volume Overlay** (`out` @ `15%` default, `fx send`, `in`, `mic trim`) |
+| **`BTN2` Press** | Record live input into loop / Close loop & start swinging |
+| **`BTN2` Hold** | Start / Stop **Bounce-to-Tape** (records pre-trim unity stereo to cassette) |
+| **`BTN3` Press** | Toggle **`swing`** (`SWINGING` sustained drive) ↔ **`coast`** (`COASTING` natural decay) |
+| **`BTN3` Hold** | Open **`SWINGING PIANO`** App Menu |
+| **`BTN4` / `BTN5` Press** | Select previous / next parameter card (`ROPE`, `ARC`, `DOPPLER`, `HALL`) |
+| **`BTN4` / `BTN5` Hold** | Open *tape!* System Main Menu |
 | **Encoder** | Adjust selected parameter |
 
-### Encoder Parameters
+---
 
-| Parameter | Range | Default | Description |
-|---|---|---|---|
-| `ROPE` | `0–100%` (`2.2m–14.0m`) | `45%` (`7.5m`) | Suspension cable length & gravitational swing period (`~3.0s` studio arc → `~7.5s` Barbican fly-tower sweep) |
-| `ARC` | `0–100%` (`0°–55°`) | `55%` (`30°`) | Peak pendulum excursion angle (`0°` stationary center → `±55°` wide concert-hall sweep) |
-| `DOPPLER` | `0–100%` | `50%` | Acoustic propagation depth (`0%` pure spatial panning/proximity with zero pitch shift → `50%` exact `343 m/s` hall physics → `100%` dramatic close-mic swoop) |
-| `HALL` | `0–100%` | `42%` | Opposite-wall counter-Doppler early reflections & Barbican Concert Hall FDN reverberation tail |
+## App Menu (`BTN3` Hold)
 
-## Building & Verification
+| Menu Item | What It Does |
+| :--- | :--- |
+| **`Load Tape Take`** | Load any recorded take from your *tape!* cassette onto the swinging rig. |
+| **`Seed Felt Piano`** | Generates the built-in `9.60 s` *aisatsana*-inspired stereo felt-piano loop (zero external audio needed). |
+| **`Push Piano (Impulse)`** | Injects a physical push into the pendulum — ideal while in `COASTING` mode for decaying sweeps. |
+| **`Center & Still`** | Stops pendulum motion cleanly at `0°` center (loop keeps playing stationary). |
+| **`Rig: ...`** | Cycles through 4 physical microphone & hall rigs:<br>• **`Barbican 10m`** (`BARB`) — Wide concert hall fly-tower rig<br>• **`Elliptical 2D`** (`2D`) — Strong front-to-back depth figure-8 / elliptical orbit<br>• **`Chapel 5m`** (`CHPL`) — Intimate resonant chapel walls & slightly longer reverb<br>• **`Close 2.4m`** (`CLOS`) — Tight studio mic placement with dramatic proximity swoops |
+| **`Direction: FWD -> REV` / `REV -> FWD`** | Reverses loop playback direction. |
+| **`Speed: 1.00x` / `0.50x` / `2.00x`** | Pitch/speed presets (`0.50x` makes the seeded felt piano deeply cinematic and dark). |
+| **`Input: Line` / `Input: Mic`** | Switches between Line-In and the built-in microphone. |
+| **`Mic Trim`** | App-local capture gain trim (`5%–150%`, default `40%`). |
+| **`Clear Loop`** | Empties the current loop buffer. |
 
-```bash
-make verify TAPE_SDK=/home/antigravity/tape_sdk
-```
+---
+
+## Musical Tips & Recipes
+
+- **Instant Barbican Showcase**: Open menu (`BTN3` hold) → **`Seed Felt Piano`**. Try **`ROPE 65%` (`10m`)**, **`ARC 60%`**, **`DOPPLER 55%`**, **`HALL 50%`**, then switch **`Speed: 0.50x (Half)`** for ghostly slow-motion Doppler piano.
+- **2D Orbiting Strings / Synth Pads**: Record a sustained drone or pad, select **`Rig: Elliptical 2D`** in the menu, set **`DOPPLER`** to `65%` and **`HALL`** to `60%` — the source orbits in front of and behind the stereo mic pair.
+- **Natural Decay Finale**: While bouncing to tape (`BTN2` hold), press **`BTN3`** to switch from `SWINGING` to `COASTING` and let the piano slowly come to rest over the center mics as the pitch drift settles back to `0c`.
+
+---
+
+## Technical Notes & Building
+
+- **Physics & DSP**: 2D nonlinear Velocity-Verlet gravitational pendulum ODE, dual 8192-sample 4-point Hermite fractional propagation delay lines, counter-Doppler lateral wall reflections, and a 4×4 Householder hall FDN (`~96 KB` PSRAM workspace + up to `24 s` stereo loop RAM).
+- **Build & Verify**:
+  ```bash
+  make TAPE_SDK=/path/to/tape_sdk verify
+  ```
+- **Browser Preview**: Drag and drop `swinging_piano/` onto [tapp.b.edti.me](https://tapp.b.edti.me).
+- **Install**: Copy `apps/swinging_piano.tapp` into the `apps/` folder on your *tape!* SD card.
